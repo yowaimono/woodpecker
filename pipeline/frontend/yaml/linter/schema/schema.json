@@ -7,6 +7,11 @@
   "required": ["steps"],
   "additionalProperties": false,
   "properties": {
+    "pipeline_kind": {
+      "type": "string",
+      "enum": ["ci", "cd"],
+      "description": "Optional display classification. Does not change workflow triggers, permissions or agent routing."
+    },
     "$schema": {
       "type": "string",
       "format": "uri"

@@ -43,4 +43,21 @@ describe('pipeline kind chip', () => {
     expect(wrapper.attributes('title')).toContain('信息不足');
     wrapper.unmount();
   });
+
+  it('updates a develop push from CI to CD when compact deployment evidence arrives', async () => {
+    const wrapper = mountChip('zh-Hans');
+    await wrapper.setProps({
+      pipeline: {
+        event: WebhookEvents.Push,
+        ref: 'refs/heads/develop',
+        kind_hints: { steps: ['Activate and verify test frontend'] },
+      },
+    });
+    expect(wrapper.text()).toBe('CD');
+    expect(wrapper.attributes('title')).toContain('部署或激活步骤');
+    await wrapper.setProps({ pipeline: { event: WebhookEvents.Push, kind_hints: { kinds: ['ci'] } } });
+    expect(wrapper.text()).toBe('CI');
+    expect(wrapper.attributes('title')).toContain('pipeline_kind');
+    wrapper.unmount();
+  });
 });

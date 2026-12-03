@@ -321,6 +321,9 @@
         "unknown_description": "Pipeline type not identified",
         "description": "{kind} — {reason}",
         "reasons": {
+            "configuration": "Declared by pipeline_kind in the workflow configuration.",
+            "workflow": "Inferred from a delivery workflow that was not skipped.",
+            "step": "Inferred from a deployment or activation step that was not skipped.",
           "deployment": "Deployment event or target environment.",
           "release": "Inferred from a release event; actual behavior depends on the workflow configuration.",
           "production_tag": "Inferred from our prod-v* production tag convention.",

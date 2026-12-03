@@ -133,6 +133,9 @@
         "unknown_description": "尚未識別流水線類型",
         "description": "{kind}：{reason}",
         "reasons": {
+            "configuration": "由工作流設定中的 pipeline_kind 明確宣告。",
+            "workflow": "根據未跳過的交付工作流推斷。",
+            "step": "根據未跳過的部署或啟用步驟推斷。",
           "deployment": "存在部署事件或目標環境。",
           "release": "根據發佈事件推斷，實際行為以流水線設定為準。",
           "production_tag": "根據我們約定的 prod-v* 正式發佈標籤推斷。",

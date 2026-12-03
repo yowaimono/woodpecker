@@ -276,6 +276,7 @@ func workflowsFromPipelineBuilder(pipeline *model.Pipeline, pipelineItems []*bui
 		workflow := &model.Workflow{
 			ID:         item.Workflow.ID,
 			Name:       item.Workflow.Name,
+			Kind:       item.Workflow.Kind,
 			PID:        item.Workflow.PID,
 			PipelineID: pipeline.ID,
 			State:      model.StatusPending,

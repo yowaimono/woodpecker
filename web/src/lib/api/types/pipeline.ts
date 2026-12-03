@@ -92,6 +92,9 @@ export interface Pipeline {
   // A pipeline will have multiple steps if a matrix pipeline was used or if a rebuild was requested.
   workflows?: PipelineWorkflow[];
 
+  // Display-only names from non-skipped workflows and steps in list responses.
+  kind_hints?: { kinds?: string[]; workflows?: string[]; steps?: string[] };
+
   changed_files?: string[];
 
   cancel_info: CancelInfo;
@@ -116,6 +119,7 @@ export type PipelineStatus =
   | 'canceled';
 
 export interface PipelineWorkflow {
+  kind?: 'ci' | 'cd';
   id: number;
   pipeline_id: number;
   pid: number;

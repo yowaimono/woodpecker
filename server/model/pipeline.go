@@ -49,6 +49,7 @@ type Pipeline struct {
 	Reviewed             int64                   `json:"reviewed"                    xorm:"reviewed"`
 	CancelInfo           *CancelInfo             `json:"cancel_info,omitempty"       xorm:"json 'cancel_info'"`
 	Workflows            []*Workflow             `json:"workflows,omitempty"         xorm:"-"`
+	KindHints            *PipelineKindHints      `json:"kind_hints,omitempty"        xorm:"-"`
 	ChangedFiles         []string                `json:"changed_files,omitempty"     xorm:"LONGTEXT 'changed_files'"`
 	AdditionalVariables  map[string]string       `json:"variables,omitempty"         xorm:"json 'additional_variables'"`
 	PullRequestLabels    []string                `json:"pr_labels,omitempty"         xorm:"json 'pr_labels'"`
@@ -69,6 +70,14 @@ type Pipeline struct {
 	Timestamp int64  `json:"timestamp"    xorm:"'timestamp'"`
 	Sender    string `json:"sender"       xorm:"sender"` // uses reported user for webhooks and name of cron for cron pipelines
 	Email     string `json:"author_email" xorm:"varchar(500) email"`
+}
+
+// PipelineKindHints contains display declarations and names from non-skipped
+// workflows and steps, without loading full workflow trees or secrets.
+type PipelineKindHints struct {
+	Kinds     []string `json:"kinds,omitempty"`
+	Workflows []string `json:"workflows,omitempty"`
+	Steps     []string `json:"steps,omitempty"`
 }
 
 // APIPipeline TODO remove deprecated properties in next major.

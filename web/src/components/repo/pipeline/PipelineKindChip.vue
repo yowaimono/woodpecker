@@ -14,11 +14,11 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { Pipeline } from '~/lib/api/types';
+import type { PipelineKindSource } from '~/lib/pipeline-kind';
 import { classifyPipelineKind } from '~/lib/pipeline-kind';
 
 const props = defineProps<{
-  pipeline: Pick<Pipeline, 'event' | 'ref' | 'deploy_to'>;
+  pipeline: PipelineKindSource;
 }>();
 
 const { t } = useI18n();
@@ -34,7 +34,10 @@ const kindInfo = computed(() => {
 const label = computed(() => kindInfo.value.label);
 const description = computed(() => {
   const reasons = {
+    configuration: t('repo.pipeline.kind.reasons.configuration'),
     deployment: t('repo.pipeline.kind.reasons.deployment'),
+    workflow: t('repo.pipeline.kind.reasons.workflow'),
+    step: t('repo.pipeline.kind.reasons.step'),
     release: t('repo.pipeline.kind.reasons.release'),
     production_tag: t('repo.pipeline.kind.reasons.production_tag'),
     pull_request: t('repo.pipeline.kind.reasons.pull_request'),
