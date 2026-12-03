@@ -157,3 +157,25 @@ func TestRepositoryCacheContainsNoProviderToken(t *testing.T) {
 		t.Fatalf("cache with missing cursors should not look complete: %s", got)
 	}
 }
+
+func TestIncrementalPullScanRetainsOlderMergesUpdatedRecently(t *testing.T) {
+	until := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	previous := until.Add(-time.Hour)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/pulls") {
+			writeJSON(w, []any{map[string]any{
+				"number": 9, "title": "Old merge, newly updated metadata",
+				"merged_at": until.Add(-30 * 24 * time.Hour), "updated_at": until.Add(-time.Minute), "created_at": until.Add(-31 * 24 * time.Hour),
+				"user": map[string]any{"id": 7, "login": "alice"},
+			}})
+			return
+		}
+		writeJSON(w, []any{})
+	}))
+	defer provider.Close()
+	cache := RepositoryCache{CommitCursor: previous, PullCursor: previous}
+	cache, status := (Collector{BaseURL: provider.URL}).CollectIncremental(t.Context(), testRepo(), cache, until.Add(-ActivityRetention), until, true)
+	if status.Status != "complete" || len(cache.Events) != 1 || cache.Events[0].ID != "1:pr:9" {
+		t.Fatalf("recently updated historical PR was lost outside the incremental merge-time window: %+v", cache)
+	}
+}

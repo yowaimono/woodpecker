@@ -71,9 +71,10 @@ type Report struct {
 // ScanProgress preserves bounded pagination across requests without advancing
 // the endpoint watermark until every page in the fixed window is read.
 type ScanProgress struct {
-	Since    time.Time `json:"since"`
-	Until    time.Time `json:"until"`
-	NextPage int       `json:"next_page"`
+	Since      time.Time `json:"since"`
+	EventSince time.Time `json:"event_since,omitempty"`
+	Until      time.Time `json:"until"`
+	NextPage   int       `json:"next_page"`
 }
 
 type RepositoryCache struct {
@@ -231,7 +232,7 @@ func (c Collector) CollectIncremental(ctx context.Context, repo Repository, cach
 		if start.Before(retentionStart) {
 			start = retentionStart
 		}
-		cache.PullScan = &ScanProgress{Since: start, Until: until, NextPage: 1}
+		cache.PullScan = &ScanProgress{Since: start, EventSince: retentionStart, Until: until, NextPage: 1}
 	}
 	pullEvents, nextPage, complete, issue := c.collectPullRequestPages(ctx, repo, path, *cache.PullScan)
 	cache.Events = mergeEvents(cache.Events, pullEvents)
@@ -288,6 +289,10 @@ func (c Collector) CollectIncremental(ctx context.Context, repo Repository, cach
 
 func (c Collector) collectPullRequestPages(ctx context.Context, repo Repository, path string, scan ScanProgress) ([]Event, int, bool, string) {
 	events := []Event{}
+	eventSince := scan.EventSince
+	if eventSince.IsZero() {
+		eventSince = scan.Since
+	}
 	for page := scan.NextPage; page < scan.NextPage+IncrementalPageBudget; page++ {
 		prs := []pullRequest{}
 		query := url.Values{"state": {"closed"}, "sort": {"updated"}, "direction": {"desc"}, "per_page": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
@@ -301,7 +306,7 @@ func (c Collector) collectPullRequestPages(ctx context.Context, repo Repository,
 			if pr.UpdatedAt.Before(scan.Since) {
 				continue
 			}
-			if pr.MergedAt == nil || pr.MergedAt.Before(scan.Since) || !pr.MergedAt.Before(scan.Until) {
+			if pr.MergedAt == nil || pr.MergedAt.Before(eventSince) || !pr.MergedAt.Before(scan.Until) {
 				continue
 			}
 			login := pr.User.Login
