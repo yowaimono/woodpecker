@@ -23,7 +23,7 @@ import (
 )
 
 func TestGetPipelineQueue(t *testing.T) {
-	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org))
+	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org), new(model.Workflow), new(model.Step))
 	defer closer()
 
 	user := &model.User{
@@ -83,7 +83,7 @@ func TestGetPipelineQueue(t *testing.T) {
 }
 
 func TestUserFeed(t *testing.T) {
-	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org))
+	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org), new(model.Workflow), new(model.Step))
 	defer closer()
 
 	user := &model.User{
@@ -129,7 +129,7 @@ func TestUserFeed(t *testing.T) {
 }
 
 func TestRepoListLatest(t *testing.T) {
-	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org))
+	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org), new(model.Workflow), new(model.Step))
 	defer closer()
 
 	user := &model.User{
@@ -210,7 +210,7 @@ func TestRepoListLatest(t *testing.T) {
 // state, as it allocates auto-increment values from per-node caches instead of
 // in insertion order.
 func TestRepoListLatestUsesNumber(t *testing.T) {
-	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org))
+	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org), new(model.Workflow), new(model.Step))
 	defer closer()
 
 	user := &model.User{
@@ -252,7 +252,7 @@ func TestRepoListLatestUsesNumber(t *testing.T) {
 // The feed is capped at perPage, so the order decides which pipelines are
 // returned at all, not only how they are arranged.
 func TestUserFeedOrdersByCreated(t *testing.T) {
-	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org))
+	store, closer := newTestStore(t, new(model.Repo), new(model.User), new(model.Perm), new(model.Pipeline), new(model.Org), new(model.Workflow), new(model.Step))
 	defer closer()
 
 	user := &model.User{

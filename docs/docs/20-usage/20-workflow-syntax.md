@@ -49,6 +49,28 @@ steps:
       - npm run build
 ```
 
+## Pipeline kind
+
+This fork displays CI/CD badges on repository cards, pipeline lists, the activity feed and pipeline details. Optionally declare the purpose of each workflow with `pipeline_kind: ci` or `pipeline_kind: cd`:
+
+```yaml
+pipeline_kind: cd
+when:
+  - event: push
+    branch: develop
+steps:
+  - name: Activate test frontend
+    image: alpine
+    commands:
+      - ./deploy.sh
+```
+
+The declaration is display metadata. It does not change triggers, execution, permissions or agent labels. It is stored with the workflow and takes precedence over guesses from its name and steps. A pipeline containing both CI and CD workflows is displayed as CD; an explicitly CI workflow does not hide delivery evidence from other workflows.
+
+Existing workflows need no declaration. The UI infers delivery from non-skipped workflow and step names (including deployment, publication and activation), then falls back to deployment targets, release events, `prod-v*` tags, PRs and pushes. A `develop` branch name alone is not evidence of CD. Name inference is a hint, so use an explicit declaration for ambiguous names such as deployment tests or custom release scripts. Failed or pending deployment attempts still count as delivery; skipped steps, services and clone steps do not.
+
+Lists use compact names read in batches from persisted workflows and steps. Details and live updates use their workflow trees. Historical runs can therefore be recognized without rerunning them; explicit declarations apply to newly created or recompiled workflows. The server's normal schema sync adds the optional workflow kind column during upgrade.
+
 ## Skip Commits
 
 Woodpecker gives the ability to skip individual commits by adding `[SKIP CI]` or `[CI SKIP]` to the commit message. Note this is case-insensitive.

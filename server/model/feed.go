@@ -19,23 +19,25 @@ import "fmt"
 
 // Feed represents an item in the user's feed or timeline.
 type Feed struct {
-	RepoID   int64        `json:"repo_id"                 xorm:"repo_id"`
-	FullName string       `json:"full_name,omitempty"     xorm:"repo_full_name"`
-	ID       int64        `json:"id,omitempty"            xorm:"pipeline_id"`
-	Number   int64        `json:"number,omitempty"        xorm:"pipeline_number"`
-	Event    WebhookEvent `json:"event,omitempty"         xorm:"pipeline_event"`
-	Status   string       `json:"status,omitempty"        xorm:"pipeline_status"`
-	Created  int64        `json:"created,omitempty"       xorm:"pipeline_created"`
-	Started  int64        `json:"started,omitempty"       xorm:"pipeline_started"`
-	Finished int64        `json:"finished,omitempty"      xorm:"pipeline_finished"`
-	Commit   string       `json:"commit,omitempty"        xorm:"pipeline_commit"`
-	Branch   string       `json:"branch,omitempty"        xorm:"pipeline_branch"`
-	Ref      string       `json:"ref,omitempty"           xorm:"pipeline_ref"`
-	Refspec  string       `json:"refspec,omitempty"       xorm:"pipeline_refspec"`
-	Title    string       `json:"title,omitempty"         xorm:"pipeline_title"`
-	Author   string       `json:"author,omitempty"        xorm:"pipeline_author"`
-	Avatar   string       `json:"author_avatar,omitempty" xorm:"pipeline_avatar"`
-	Email    string       `json:"author_email,omitempty"  xorm:"pipeline_email"`
+	RepoID    int64              `json:"repo_id"                 xorm:"repo_id"`
+	FullName  string             `json:"full_name,omitempty"     xorm:"repo_full_name"`
+	ID        int64              `json:"id,omitempty"            xorm:"pipeline_id"`
+	Number    int64              `json:"number,omitempty"        xorm:"pipeline_number"`
+	Event     WebhookEvent       `json:"event,omitempty"         xorm:"pipeline_event"`
+	Status    string             `json:"status,omitempty"        xorm:"pipeline_status"`
+	Created   int64              `json:"created,omitempty"       xorm:"pipeline_created"`
+	Started   int64              `json:"started,omitempty"       xorm:"pipeline_started"`
+	Finished  int64              `json:"finished,omitempty"      xorm:"pipeline_finished"`
+	Commit    string             `json:"commit,omitempty"        xorm:"pipeline_commit"`
+	Branch    string             `json:"branch,omitempty"        xorm:"pipeline_branch"`
+	Ref       string             `json:"ref,omitempty"           xorm:"pipeline_ref"`
+	Refspec   string             `json:"refspec,omitempty"       xorm:"pipeline_refspec"`
+	Title     string             `json:"title,omitempty"         xorm:"pipeline_title"`
+	Author    string             `json:"author,omitempty"        xorm:"pipeline_author"`
+	Avatar    string             `json:"author_avatar,omitempty" xorm:"pipeline_avatar"`
+	Email     string             `json:"author_email,omitempty"  xorm:"pipeline_email"`
+	DeployTo  string             `json:"deploy_to,omitempty"     xorm:"pipeline_deploy"`
+	KindHints *PipelineKindHints `json:"kind_hints,omitempty"    xorm:"-"`
 
 	// Ongoing Work: https://github.com/woodpecker-ci/woodpecker/pull/4626
 	// // New

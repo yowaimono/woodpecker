@@ -28,6 +28,7 @@ repos.full_name as repo_full_name,
 pipelines.id as pipeline_id,
 pipelines.number as pipeline_number,
 pipelines.event as pipeline_event,
+pipelines.deploy as pipeline_deploy,
 pipelines.status as pipeline_status,
 pipelines.created as pipeline_created,
 pipelines.started as pipeline_started,
@@ -54,7 +55,10 @@ func (s storage) GetPipelineQueue() ([]*model.Feed, error) {
 		Join("INNER", "repos", "pipelines.repo_id = repos.id").
 		In("pipelines.status", model.StatusPending, model.StatusRunning).
 		Find(&feed)
-	return feed, err
+	if err != nil {
+		return nil, err
+	}
+	return feed, s.addFeedKindHints(feed)
 }
 
 func (s storage) UserFeed(user *model.User) ([]*model.Feed, error) {
@@ -68,7 +72,10 @@ func (s storage) UserFeed(user *model.User) ([]*model.Feed, error) {
 		Limit(perPage).
 		Find(&feed)
 
-	return feed, err
+	if err != nil {
+		return nil, err
+	}
+	return feed, s.addFeedKindHints(feed)
 }
 
 func (s storage) RepoListLatest(user *model.User) ([]*model.Feed, error) {
@@ -88,5 +95,8 @@ func (s storage) RepoListLatest(user *model.User) ([]*model.Feed, error) {
 		Asc("repos.full_name").
 		Find(&feed)
 
-	return feed, err
+	if err != nil {
+		return nil, err
+	}
+	return feed, s.addFeedKindHints(feed)
 }

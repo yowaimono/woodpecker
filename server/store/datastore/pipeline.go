@@ -95,9 +95,12 @@ func (s storage) GetPipelineList(repo *model.Repo, p *model.ListOptionsWithAll, 
 		}
 	}
 
-	return pipelines, s.paginate(p).Where(cond).
+	if err := s.paginate(p).Where(cond).
 		Desc("number").
-		Find(&pipelines)
+		Find(&pipelines); err != nil {
+		return nil, err
+	}
+	return pipelines, s.addPipelineKindHints(pipelines)
 }
 
 // GetRepoLatestPipelines get the latest pipeline for each repo.
@@ -129,7 +132,10 @@ func (s storage) GetRepoLatestPipelines(repoIDs []int64) ([]*model.Pipeline, err
 		cond = cond.Or(builder.Eq{"repo_id": l.RepoID, "number": l.Number})
 	}
 
-	return pipelines, s.engine.Where(cond).Find(&pipelines)
+	if err := s.engine.Where(cond).Find(&pipelines); err != nil {
+		return nil, err
+	}
+	return pipelines, s.addPipelineKindHints(pipelines)
 }
 
 // GetActivePipelineList get all pipelines that are pending, running or blocked.

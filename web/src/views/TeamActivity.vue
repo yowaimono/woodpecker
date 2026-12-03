@@ -6,13 +6,21 @@
         <h1 v-text="t('team_activity.title')" />
         <p v-text="t('team_activity.subtitle')" />
       </div>
-      <Button
-        start-icon="refresh"
-        :text="t('team_activity.refresh')"
-        :is-loading="loading"
-        :disabled="loading"
-        @click="load"
-      />
+      <div class="flex flex-wrap gap-2">
+        <Button
+          v-if="user?.admin"
+          start-icon="settings-outline"
+          :text="t('team_activity.configure_scope')"
+          :to="{ name: 'admin-settings-team-activity' }"
+        />
+        <Button
+          start-icon="refresh"
+          :text="t('team_activity.refresh')"
+          :is-loading="loading"
+          :disabled="loading"
+          @click="refresh"
+        />
+      </div>
     </header>
     <section class="team-toolbar" :aria-label="t('team_activity.filters')">
       <div class="period-switch" role="group" :aria-label="t('team_activity.period')">
@@ -43,22 +51,38 @@
       <!-- prettier-ignore -->
       <label class="bot-toggle"><input v-model="excludeBots" type="checkbox" />{{ t('team_activity.exclude_bots') }}</label>
     </section>
-    <div v-if="loading" class="team-state" role="status" aria-live="polite">
+    <div v-if="loading && !report" class="team-state" role="status" aria-live="polite">
       <Icon name="spinner" />
       <h2 v-text="t('team_activity.loading')" />
       <p v-text="t('team_activity.loading_detail')" />
     </div>
-    <div v-else-if="errorMessage" class="team-state" role="alert">
+    <div v-else-if="errorMessage && !report" class="team-state" role="alert">
       <Icon name="alert" />
       <h2 v-text="errorMessage" />
       <p v-text="t('team_activity.error_detail')" />
-      <Button :text="t('team_activity.retry')" color="blue" @click="load" />
+      <Button :text="t('team_activity.retry')" color="blue" @click="refresh" />
+    </div>
+    <div v-else-if="report && report.repositories.length === 0" class="team-state">
+      <Icon name="repo" />
+      <h2 v-text="t('team_activity.scope_empty')" />
+      <p v-text="t('team_activity.scope_empty_detail')" />
     </div>
     <template v-else-if="report && summary">
+      <div v-if="errorMessage" class="coverage-warning" role="alert">
+        <Icon name="alert" />
+        <p v-text="t('team_activity.refresh_error')" />
+      </div>
       <div class="scope-line">
         <span class="source-badge" v-text="t('team_activity.github_source')" /><span
           v-text="t('team_activity.scope', { count: collectedRepositories, total: report.repositories.length })"
-        /><span class="scope-updated" v-text="t('team_activity.updated', { time: formatDate(report.generated_at) })" />
+        /><span
+          class="scope-updated"
+          v-text="
+            report.synced_at
+              ? t('team_activity.updated', { time: formatDate(report.synced_at) })
+              : t('team_activity.not_synced')
+          "
+        />
       </div>
       <div v-if="report.partial" class="coverage-warning" role="status">
         <Icon name="alert" />
@@ -432,12 +456,14 @@ import Icon from '~/components/atomic/Icon.vue';
 import type { IconNames } from '~/components/atomic/Icon.vue';
 import TextField from '~/components/form/TextField.vue';
 import useApiClient from '~/compositions/useApiClient';
+import useAuthentication from '~/compositions/useAuthentication';
 import { useWPTitle } from '~/compositions/useWPTitle';
 import type { TeamActivityReport, TeamActivityRepository } from '~/lib/api/types/teamActivity';
 import { csvCell, rankMembers, summarizeActivity } from '~/lib/team-activity';
 
 const { t, locale } = useI18n();
 const apiClient = useApiClient();
+const { user } = useAuthentication();
 const periods = [7, 30, 90];
 const days = ref(30);
 const repoId = ref('');
@@ -456,8 +482,20 @@ const paginationEllipsis = '…';
 const recentPageSize = 8;
 const recentPage = ref(1);
 let generation = 0;
+const visibleReport = computed(
+  () =>
+    report.value && {
+      ...report.value,
+      repositories: repoId.value
+        ? report.value.repositories.filter((repo) => repo.id === Number(repoId.value))
+        : report.value.repositories,
+      events: repoId.value
+        ? report.value.events.filter((event) => event.repo_id === Number(repoId.value))
+        : report.value.events,
+    },
+);
 const summary = computed(() =>
-  report.value ? summarizeActivity(report.value, timeZone.value, excludeBots.value) : undefined,
+  visibleReport.value ? summarizeActivity(visibleReport.value, timeZone.value, excludeBots.value) : undefined,
 );
 const rankedMembers = computed(() =>
   rankMembers(summary.value?.members ?? [], rankBy.value).filter((member) =>
@@ -606,13 +644,13 @@ function repositoryStatus(status: TeamActivityRepository['status']): string {
   };
   return labels[status];
 }
-async function load() {
+async function load(force = false) {
   const request = ++generation;
   loading.value = true;
   errorMessage.value = '';
   recentPage.value = 1;
   try {
-    const result = await apiClient.getTeamActivity(days.value, repoId.value ? Number(repoId.value) : undefined);
+    const result = await apiClient.getTeamActivity(days.value, repoId.value ? Number(repoId.value) : undefined, force);
     if (request === generation) {
       report.value = result;
       if (repoId.value === '') repositories.value = result.repositories;
@@ -626,6 +664,9 @@ async function load() {
   } finally {
     if (request === generation) loading.value = false;
   }
+}
+function refresh() {
+  void load(true);
 }
 function exportCSV() {
   const headers = [
@@ -656,7 +697,7 @@ function exportCSV() {
   anchor.click();
   URL.revokeObjectURL(url);
 }
-watch([days, repoId], load);
+watch([days, repoId], () => load());
 onMounted(load);
 
 onUnmounted(() => {
@@ -679,6 +720,7 @@ useWPTitle(computed(() => [t('team_activity.title')]));
 }
 .team-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;

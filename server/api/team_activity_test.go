@@ -19,6 +19,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	manager_mocks "go.woodpecker-ci.org/woodpecker/v3/server/services/mocks"
 	store_mocks "go.woodpecker-ci.org/woodpecker/v3/server/store/mocks"
+	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
 
 func teamActivityContext(t *testing.T, query string) (*gin.Context, *httptest.ResponseRecorder, *model.User, *store_mocks.MockStore, *forge_mocks.MockForge) {
@@ -35,9 +36,9 @@ func teamActivityContext(t *testing.T, query string) (*gin.Context, *httptest.Re
 	t.Cleanup(func() { server.Config.Services.Manager = previous })
 	manager := manager_mocks.NewMockManager(t)
 	provider := forge_mocks.NewMockForge(t)
-	manager.On("ForgeFromUser", user).Return(provider, nil)
+	manager.On("ForgeFromUser", user).Return(provider, nil).Maybe()
 	server.Config.Services.Manager = manager
-	provider.On("Name").Return("github")
+	provider.On("Name").Return("github").Maybe()
 	return c, rec, user, s, provider
 }
 
@@ -61,15 +62,16 @@ func TestTeamActivityRejectsUnauthenticatedAndInvalidInputs(t *testing.T) {
 
 func TestTeamActivityCannotReadUnrelatedRepository(t *testing.T) {
 	c, rec, user, s, _ := teamActivityContext(t, "?repo_id=99")
+	configureTeamActivityScope(s, 99)
 	s.On("RepoList", user, true, true, mock.Anything).Return([]*model.Repo{{ID: 1, ForgeID: 2, Owner: "team", Name: "allowed", FullName: "team/allowed"}}, nil)
 	GetTeamActivity(c)
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
 
 func TestTeamActivityExcludesOtherForgeAndReturnsEmptyScope(t *testing.T) {
-	c, rec, user, s, provider := teamActivityContext(t, "?days=7")
+	c, rec, user, s, _ := teamActivityContext(t, "?days=7")
+	configureTeamActivityScope(s, 1)
 	s.On("RepoList", user, true, true, mock.Anything).Return([]*model.Repo{{ID: 1, ForgeID: 9, Owner: "other", Name: "private", FullName: "other/private"}}, nil)
-	provider.On("Config").Return(metadata.Forge{URL: "https://github.com"})
 	GetTeamActivity(c)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), `"repositories":[]`)
@@ -81,6 +83,9 @@ func TestTeamActivityExcludesOtherForgeAndReturnsEmptyScope(t *testing.T) {
 
 func TestTeamActivityCollectsAuthorizedScopeWithCallerToken(t *testing.T) {
 	c, rec, user, s, provider := teamActivityContext(t, "?days=7&repo_id=1")
+	configureTeamActivityScope(s, 1)
+	s.On("TeamActivityCacheGet", int64(1)).Return(nil, types.ErrRecordNotExist)
+	s.On("TeamActivityCacheSet", mock.Anything).Return(nil)
 	s.On("RepoList", user, true, true, mock.Anything).Return([]*model.Repo{{ID: 1, ForgeID: 2, Owner: "team", Name: "allowed", FullName: "team/allowed", Branch: "main"}}, nil)
 	now := time.Now().UTC().Add(-time.Hour)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -107,4 +112,12 @@ func TestTeamActivityCollectsAuthorizedScopeWithCallerToken(t *testing.T) {
 	require.Contains(t, rec.Body.String(), `"actor":"contributor"`)
 	require.NotContains(t, rec.Body.String(), "private@example.test")
 	require.NotContains(t, rec.Body.String(), "private-token")
+}
+
+func configureTeamActivityScope(s *store_mocks.MockStore, ids ...int64) {
+	encoded, err := json.Marshal(ids)
+	if err != nil {
+		panic(err)
+	}
+	s.On("ServerConfigGet", teamActivityReposConfigKey).Return(string(encoded), nil)
 }

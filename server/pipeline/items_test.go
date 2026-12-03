@@ -46,8 +46,9 @@ func TestSetPipelineStepsOnPipeline(t *testing.T) {
 
 	pipelineItems := []*builder.Item{{
 		Workflow: &builder.Workflow{
-			ID:  1,
-			PID: 1,
+			ID:   1,
+			PID:  1,
+			Kind: "cd",
 		},
 		Config: &backend_types.Config{
 			Stages: []*backend_types.Stage{
@@ -74,6 +75,7 @@ func TestSetPipelineStepsOnPipeline(t *testing.T) {
 
 	pipeline, err := saveWorkflowsFromPipelineBuilder(s, pipeline, pipelineItems, false)
 	require.NoError(t, err)
+	assert.Equal(t, "cd", pipeline.Workflows[0].Kind)
 	if len(pipeline.Workflows) != 1 {
 		t.Fatal("Should generate three in total")
 	}

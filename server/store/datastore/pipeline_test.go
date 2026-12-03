@@ -39,7 +39,7 @@ func TestPipelines(t *testing.T) {
 		Name:     "test",
 	}
 
-	store, closer := newTestStore(t, new(model.Repo), new(model.Step), new(model.Pipeline))
+	store, closer := newTestStore(t, new(model.Repo), new(model.Step), new(model.Pipeline), new(model.Workflow))
 	defer closer()
 
 	assert.NoError(t, store.CreateRepo(repo))
@@ -133,7 +133,7 @@ func TestPipelineListFilter(t *testing.T) {
 		Name:     "test",
 	}
 
-	store, closer := newTestStore(t, new(model.Repo), new(model.Step), new(model.Pipeline))
+	store, closer := newTestStore(t, new(model.Repo), new(model.Step), new(model.Pipeline), new(model.Workflow))
 	defer closer()
 
 	assert.NoError(t, store.CreateRepo(repo))
@@ -225,7 +225,7 @@ func TestPipelineIncrement(t *testing.T) {
 
 // Duplicates must surface as ErrInsertDuplicateDetected so the retry sees them as retryable (#6067).
 func TestCreatePipelineDuplicateIsRetryable(t *testing.T) {
-	store, closer := newTestStore(t, new(model.Repo), new(model.Step), new(model.Pipeline))
+	store, closer := newTestStore(t, new(model.Repo), new(model.Step), new(model.Pipeline), new(model.Workflow))
 	defer closer()
 
 	require.NoError(t, store.CreateRepo(&model.Repo{ID: 1, Owner: "1", Name: "1", FullName: "1/1", ForgeRemoteID: "1"}))
@@ -319,7 +319,7 @@ func TestDeletePipeline(t *testing.T) {
 // produce that state, as it allocates auto-increment values from per-node
 // caches instead of in insertion order.
 func TestGetRepoLatestPipelinesUsesNumber(t *testing.T) {
-	store, closer := newTestStore(t, new(model.Pipeline))
+	store, closer := newTestStore(t, new(model.Pipeline), new(model.Workflow), new(model.Step))
 	defer closer()
 
 	assert.NoError(t, wrapInsert(store.engine.Insert([]*model.Pipeline{

@@ -30,6 +30,13 @@ func apiRoutes(e *gin.RouterGroup) {
 		apiBase.GET("/version", api.Version)
 		apiBase.GET("/healthz", api.Health)
 
+		teamActivity := apiBase.Group("/team-activity")
+		{
+			teamActivity.Use(session.MustAdmin())
+			teamActivity.GET("/repositories", api.GetTeamActivityRepositories)
+			teamActivity.PUT("/repositories", api.PutTeamActivityRepositories)
+		}
+
 		user := apiBase.Group("/user")
 		{
 			user.Use(session.MustUser())

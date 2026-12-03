@@ -188,6 +188,7 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 		}
 	}
 
+	workflow.Kind = parsed.PipelineKind
 	item = &Item{
 		Workflow:         workflow,
 		Config:           ir,

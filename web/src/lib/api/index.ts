@@ -20,7 +20,7 @@ import type {
   User,
   WorkflowInfo,
 } from './types';
-import type { TeamActivityReport } from './types/teamActivity';
+import type { TeamActivityReport, TeamActivityScope } from './types/teamActivity';
 
 export const DEFAULT_FORGE_ID = 1;
 
@@ -49,9 +49,17 @@ interface PaginationOptions {
 }
 
 export default class WoodpeckerClient extends ApiClient {
-  async getTeamActivity(days: number, repoId?: number): Promise<TeamActivityReport> {
-    const query = encodeQueryString({ days, repo_id: repoId });
+  async getTeamActivity(days: number, repoId?: number, refresh = false): Promise<TeamActivityReport> {
+    const query = encodeQueryString({ days, repo_id: repoId, refresh: refresh || undefined });
     return this._get(`/api/user/team-activity?${query}`) as Promise<TeamActivityReport>;
+  }
+
+  async getTeamActivityScope(): Promise<TeamActivityScope> {
+    return this._get('/api/team-activity/repositories') as Promise<TeamActivityScope>;
+  }
+
+  async updateTeamActivityScope(repositoryIds: number[]): Promise<unknown> {
+    return this._put('/api/team-activity/repositories', { repository_ids: repositoryIds });
   }
 
   async getRepoList(opts?: RepoListOptions): Promise<Repo[]> {

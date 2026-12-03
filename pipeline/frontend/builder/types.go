@@ -32,6 +32,7 @@ type Item struct {
 }
 
 type Workflow struct {
+	Kind    string            `json:"kind,omitempty"`
 	ID      int64             `json:"id"`
 	PID     int               `json:"pid"`
 	Name    string            `json:"name"`

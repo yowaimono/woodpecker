@@ -285,6 +285,11 @@ const routes: RouteRecordRaw[] = [
         component: (): Component => import('~/views/admin/AdminQueue.vue'),
       },
       {
+        path: 'team-activity',
+        name: 'admin-settings-team-activity',
+        component: (): Component => import('~/views/admin/AdminTeamActivity.vue'),
+      },
+      {
         path: 'forges',
         component: (): Component => import('~/views/RouterView.vue'),
         props: true,
