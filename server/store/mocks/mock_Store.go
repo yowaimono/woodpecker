@@ -6164,6 +6164,119 @@ func (_c *MockStore_TaskList_Call) RunAndReturn(run func() ([]*model.Task, error
 	return _c
 }
 
+// TeamActivityCacheGet provides a mock function for the type MockStore
+func (_mock *MockStore) TeamActivityCacheGet(n int64) (*model.TeamActivityCache, error) {
+	ret := _mock.Called(n)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TeamActivityCacheGet")
+	}
+
+	var r0 *model.TeamActivityCache
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int64) (*model.TeamActivityCache, error)); ok {
+		return returnFunc(n)
+	}
+	if returnFunc, ok := ret.Get(0).(func(int64) *model.TeamActivityCache); ok {
+		r0 = returnFunc(n)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.TeamActivityCache)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(int64) error); ok {
+		r1 = returnFunc(n)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_TeamActivityCacheGet_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TeamActivityCacheGet'
+type MockStore_TeamActivityCacheGet_Call struct {
+	*mock.Call
+}
+
+// TeamActivityCacheGet is a helper method to define mock.On call
+//   - n int64
+func (_e *MockStore_Expecter) TeamActivityCacheGet(n any) *MockStore_TeamActivityCacheGet_Call {
+	return &MockStore_TeamActivityCacheGet_Call{Call: _e.mock.On("TeamActivityCacheGet", n)}
+}
+
+func (_c *MockStore_TeamActivityCacheGet_Call) Run(run func(n int64)) *MockStore_TeamActivityCacheGet_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_TeamActivityCacheGet_Call) Return(teamActivityCache *model.TeamActivityCache, err error) *MockStore_TeamActivityCacheGet_Call {
+	_c.Call.Return(teamActivityCache, err)
+	return _c
+}
+
+func (_c *MockStore_TeamActivityCacheGet_Call) RunAndReturn(run func(n int64) (*model.TeamActivityCache, error)) *MockStore_TeamActivityCacheGet_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TeamActivityCacheSet provides a mock function for the type MockStore
+func (_mock *MockStore) TeamActivityCacheSet(teamActivityCache *model.TeamActivityCache) error {
+	ret := _mock.Called(teamActivityCache)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TeamActivityCacheSet")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.TeamActivityCache) error); ok {
+		r0 = returnFunc(teamActivityCache)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_TeamActivityCacheSet_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TeamActivityCacheSet'
+type MockStore_TeamActivityCacheSet_Call struct {
+	*mock.Call
+}
+
+// TeamActivityCacheSet is a helper method to define mock.On call
+//   - teamActivityCache *model.TeamActivityCache
+func (_e *MockStore_Expecter) TeamActivityCacheSet(teamActivityCache any) *MockStore_TeamActivityCacheSet_Call {
+	return &MockStore_TeamActivityCacheSet_Call{Call: _e.mock.On("TeamActivityCacheSet", teamActivityCache)}
+}
+
+func (_c *MockStore_TeamActivityCacheSet_Call) Run(run func(teamActivityCache *model.TeamActivityCache)) *MockStore_TeamActivityCacheSet_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.TeamActivityCache
+		if args[0] != nil {
+			arg0 = args[0].(*model.TeamActivityCache)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_TeamActivityCacheSet_Call) Return(err error) *MockStore_TeamActivityCacheSet_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_TeamActivityCacheSet_Call) RunAndReturn(run func(teamActivityCache *model.TeamActivityCache) error) *MockStore_TeamActivityCacheSet_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdatePipeline provides a mock function for the type MockStore
 func (_mock *MockStore) UpdatePipeline(pipeline *model.Pipeline) error {
 	ret := _mock.Called(pipeline)

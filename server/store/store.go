@@ -159,6 +159,9 @@ type Store interface {
 	ServerConfigSet(string, string) error
 	ServerConfigDelete(string) error
 
+	TeamActivityCacheGet(int64) (*model.TeamActivityCache, error)
+	TeamActivityCacheSet(*model.TeamActivityCache) error
+
 	// Cron
 	CronCreate(*model.Cron) error
 	CronFind(*model.Repo, int64) (*model.Cron, error)

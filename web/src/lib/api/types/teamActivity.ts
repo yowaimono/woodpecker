@@ -25,7 +25,19 @@ export interface TeamActivityReport {
   since: string;
   until: string;
   generated_at: string;
+  synced_at?: string | null;
   partial: boolean;
   repositories: TeamActivityRepository[];
   events: TeamActivityEvent[];
+}
+
+export interface TeamActivityScopeRepository {
+  id: number;
+  full_name: string;
+  default_branch: string;
+}
+
+export interface TeamActivityScope {
+  repositories: TeamActivityScopeRepository[];
+  selected_repo_ids: number[];
 }

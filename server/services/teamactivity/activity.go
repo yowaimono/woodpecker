@@ -25,14 +25,22 @@ const MaxRepositories = 8
 const MaxPages = 20
 const pageSize = 100
 
+const (
+	IncrementalOverlap    = 24 * time.Hour
+	ActivityRetention     = 90 * 24 * time.Hour
+	RefreshInterval       = 15 * time.Minute
+	IncrementalPageBudget = MaxPages
+)
+
 type Repository struct {
-	ID       int64    `json:"id"`
-	Owner    string   `json:"-"`
-	Name     string   `json:"-"`
-	FullName string   `json:"full_name"`
-	Branch   string   `json:"default_branch"`
-	Status   string   `json:"status"`
-	Issues   []string `json:"issues"`
+	ID       int64      `json:"id"`
+	Owner    string     `json:"-"`
+	Name     string     `json:"-"`
+	FullName string     `json:"full_name"`
+	Branch   string     `json:"default_branch"`
+	Status   string     `json:"status"`
+	Issues   []string   `json:"issues"`
+	SyncedAt *time.Time `json:"synced_at,omitempty"`
 }
 
 type Event struct {
@@ -54,9 +62,30 @@ type Report struct {
 	Since        time.Time    `json:"since"`
 	Until        time.Time    `json:"until"`
 	GeneratedAt  time.Time    `json:"generated_at"`
+	SyncedAt     *time.Time   `json:"synced_at"`
 	Partial      bool         `json:"partial"`
 	Repositories []Repository `json:"repositories"`
 	Events       []Event      `json:"events"`
+}
+
+// ScanProgress preserves bounded pagination across requests without advancing
+// the endpoint watermark until every page in the fixed window is read.
+type ScanProgress struct {
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+	NextPage int       `json:"next_page"`
+}
+
+type RepositoryCache struct {
+	Source         string        `json:"source"`
+	Events         []Event       `json:"events"`
+	CommitCursor   time.Time     `json:"commit_cursor,omitempty"`
+	PullCursor     time.Time     `json:"pull_cursor,omitempty"`
+	CommitScan     *ScanProgress `json:"commit_scan,omitempty"`
+	PullScan       *ScanProgress `json:"pull_scan,omitempty"`
+	LastAttempt    time.Time     `json:"last_attempt,omitempty"`
+	LastSuccessful time.Time     `json:"last_successful,omitempty"`
+	Issues         []string      `json:"issues,omitempty"`
 }
 
 // SelectRepositories only selects from the caller's authorized list. Unknown IDs
@@ -174,6 +203,213 @@ func (c Collector) Collect(ctx context.Context, repos []Repository, since, until
 	}
 	sort.Slice(report.Events, func(i, j int) bool { return report.Events[i].OccurredAt.After(report.Events[j].OccurredAt) })
 	return report
+}
+
+// CollectIncremental fetches only activity newer than each saved endpoint
+// cursor. A failed endpoint and a scan that reached its page budget keep their
+// cursor unchanged, so the next request retries or resumes without losing data.
+func (c Collector) CollectIncremental(ctx context.Context, repo Repository, cache RepositoryCache, retentionStart, until time.Time, force bool) (RepositoryCache, Repository) {
+	if c.Client == nil {
+		c.Client = NewHTTPClient()
+	}
+	cache.Events = append([]Event{}, cache.Events...)
+	if !cache.LastAttempt.IsZero() && !until.After(cache.LastAttempt) {
+		return cache, cacheRepositoryStatus(repo, cache)
+	}
+	if !force && !cache.LastAttempt.IsZero() && until.Sub(cache.LastAttempt) < RefreshInterval {
+		return cache, cacheRepositoryStatus(repo, cache)
+	}
+	cache.Issues = []string{}
+	cache.LastAttempt = until
+	path := "repos/" + url.PathEscape(repo.Owner) + "/" + url.PathEscape(repo.Name)
+
+	if cache.PullScan == nil {
+		start := retentionStart
+		if !cache.PullCursor.IsZero() {
+			start = cache.PullCursor.Add(-IncrementalOverlap)
+		}
+		if start.Before(retentionStart) {
+			start = retentionStart
+		}
+		cache.PullScan = &ScanProgress{Since: start, Until: until, NextPage: 1}
+	}
+	pullEvents, nextPage, complete, issue := c.collectPullRequestPages(ctx, repo, path, *cache.PullScan)
+	cache.Events = mergeEvents(cache.Events, pullEvents)
+	if complete {
+		cache.PullCursor = cache.PullScan.Until
+		cache.PullScan = nil
+	} else {
+		cache.PullScan.NextPage = nextPage
+		if issue != "" {
+			cache.Issues = append(cache.Issues, "pull_requests_"+issue)
+		}
+	}
+
+	if cache.CommitScan == nil {
+		start := retentionStart
+		if !cache.CommitCursor.IsZero() {
+			start = cache.CommitCursor.Add(-IncrementalOverlap)
+		}
+		if start.Before(retentionStart) {
+			start = retentionStart
+		}
+		cache.CommitScan = &ScanProgress{Since: start, Until: until, NextPage: 1}
+	}
+	commitEvents, nextPage, complete, issue := c.collectCommitPages(ctx, repo, path, *cache.CommitScan)
+	cache.Events = mergeEvents(cache.Events, commitEvents)
+	if complete {
+		cache.CommitCursor = cache.CommitScan.Until
+		cache.CommitScan = nil
+	} else {
+		cache.CommitScan.NextPage = nextPage
+		if issue != "" {
+			cache.Issues = append(cache.Issues, "commits_"+issue)
+		}
+	}
+
+	cutoff := retentionStart
+	retained := cache.Events[:0]
+	for _, event := range cache.Events {
+		if !event.OccurredAt.Before(cutoff) {
+			retained = append(retained, event)
+		}
+	}
+	cache.Events = retained
+	cache.Events = mergeEvents(nil, cache.Events)
+	if cache.PullScan == nil && cache.CommitScan == nil && len(cache.Issues) == 0 {
+		cache.LastSuccessful = cache.PullCursor
+		if cache.CommitCursor.Before(cache.LastSuccessful) {
+			cache.LastSuccessful = cache.CommitCursor
+		}
+	}
+	sort.Slice(cache.Events, func(i, j int) bool { return cache.Events[i].OccurredAt.After(cache.Events[j].OccurredAt) })
+	return cache, cacheRepositoryStatus(repo, cache)
+}
+
+func (c Collector) collectPullRequestPages(ctx context.Context, repo Repository, path string, scan ScanProgress) ([]Event, int, bool, string) {
+	events := []Event{}
+	for page := scan.NextPage; page < scan.NextPage+IncrementalPageBudget; page++ {
+		prs := []pullRequest{}
+		query := url.Values{"state": {"closed"}, "sort": {"updated"}, "direction": {"desc"}, "per_page": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
+		more, err := c.get(ctx, path+"/pulls", query, &prs)
+		if err != nil {
+			return events, page, false, err.Error()
+		}
+		oldestUpdate := time.Time{}
+		for _, pr := range prs {
+			oldestUpdate = pr.UpdatedAt
+			if pr.UpdatedAt.Before(scan.Since) {
+				continue
+			}
+			if pr.MergedAt == nil || pr.MergedAt.Before(scan.Since) || !pr.MergedAt.Before(scan.Until) {
+				continue
+			}
+			login := pr.User.Login
+			if login == "" {
+				login = "unknown-pr-author"
+			}
+			actorID := "github:" + strconv.FormatInt(pr.User.ID, 10)
+			if pr.User.ID == 0 {
+				actorID = "github-login:" + strings.ToLower(login)
+			}
+			created := pr.CreatedAt
+			events = append(events, Event{ID: fmt.Sprintf("%d:pr:%d", repo.ID, pr.Number), Kind: "merged_pr", RepoID: repo.ID, Actor: login, ActorID: actorID, Avatar: pr.User.Avatar, Bot: pr.User.Type == "Bot" || strings.HasSuffix(login, "[bot]"), Title: pr.Title, URL: pr.URL, OccurredAt: *pr.MergedAt, CreatedAt: &created})
+		}
+		// Pull requests are sorted by updated_at, not merged_at. Only updated_at
+		// can safely bound this descending scan.
+		if len(prs) == 0 || (oldestUpdate.Before(scan.Since) && !oldestUpdate.IsZero()) || !more {
+			return events, 0, true, ""
+		}
+	}
+	return events, scan.NextPage + IncrementalPageBudget, false, "scan_limit"
+}
+
+func (c Collector) collectCommitPages(ctx context.Context, repo Repository, path string, scan ScanProgress) ([]Event, int, bool, string) {
+	events := []Event{}
+	for page := scan.NextPage; page < scan.NextPage+IncrementalPageBudget; page++ {
+		commits := []commit{}
+		query := url.Values{"since": {scan.Since.Format(time.RFC3339)}, "until": {scan.Until.Format(time.RFC3339)}, "per_page": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
+		if repo.Branch != "" {
+			query.Set("sha", repo.Branch)
+		}
+		more, err := c.get(ctx, path+"/commits", query, &commits)
+		if err != nil {
+			return events, page, false, err.Error()
+		}
+		for _, item := range commits {
+			occurred := item.Commit.Committer.Date
+			if occurred.Before(scan.Since) || !occurred.Before(scan.Until) {
+				continue
+			}
+			name, identity := item.Commit.Author.Name, item.Commit.Author.Email
+			if identity == "" {
+				identity = name
+			}
+			digest := sha256.Sum256([]byte(strings.ToLower(identity)))
+			actorID, avatar, bot := fmt.Sprintf("git:%x", digest[:12]), "", strings.HasSuffix(name, "[bot]")
+			if item.Author != nil && item.Author.Login != "" {
+				name, avatar = item.Author.Login, item.Author.Avatar
+				actorID = "github:" + strconv.FormatInt(item.Author.ID, 10)
+				bot = item.Author.Type == "Bot" || strings.HasSuffix(name, "[bot]")
+				if item.Author.ID == 0 {
+					actorID = "github-login:" + strings.ToLower(name)
+				}
+			}
+			if name == "" {
+				name, actorID = "unknown-author", "git:"+item.SHA
+			}
+			events = append(events, Event{ID: fmt.Sprintf("%d:commit:%s", repo.ID, item.SHA), Kind: "commit", RepoID: repo.ID, Actor: name, ActorID: actorID, Avatar: avatar, Bot: bot, Title: strings.SplitN(item.Commit.Message, "\n", 2)[0], URL: item.URL, OccurredAt: occurred})
+		}
+		if len(commits) == 0 || !more {
+			return events, 0, true, ""
+		}
+	}
+	return events, scan.NextPage + IncrementalPageBudget, false, "scan_limit"
+}
+
+func mergeEvents(existing, incoming []Event) []Event {
+	merged := make([]Event, 0, len(existing)+len(incoming))
+	positions := make(map[string]int, len(existing)+len(incoming))
+	for _, events := range [][]Event{existing, incoming} {
+		for _, event := range events {
+			if event.ID == "" {
+				continue
+			}
+			if position, ok := positions[event.ID]; ok {
+				merged[position] = event
+				continue
+			}
+			positions[event.ID] = len(merged)
+			merged = append(merged, event)
+		}
+	}
+	return merged
+}
+
+func EventsInWindow(events []Event, since, until time.Time) []Event {
+	filtered := make([]Event, 0, len(events))
+	for _, event := range events {
+		if !event.OccurredAt.Before(since) && event.OccurredAt.Before(until) {
+			filtered = append(filtered, event)
+		}
+	}
+	return filtered
+}
+
+func cacheRepositoryStatus(repo Repository, cache RepositoryCache) Repository {
+	repo.Issues = append([]string{}, cache.Issues...)
+	if !cache.LastSuccessful.IsZero() {
+		stamp := cache.LastSuccessful
+		repo.SyncedAt = &stamp
+	}
+	if !cache.CommitCursor.IsZero() && !cache.PullCursor.IsZero() && cache.CommitScan == nil && cache.PullScan == nil && len(cache.Issues) == 0 {
+		repo.Status = "complete"
+	} else if !cache.CommitCursor.IsZero() || !cache.PullCursor.IsZero() || len(cache.Events) > 0 || len(cache.Issues) > 0 {
+		repo.Status = "partial"
+	} else {
+		repo.Status = "pending"
+	}
+	return repo
 }
 
 func (c Collector) collectRepository(ctx context.Context, repo Repository, since, until time.Time) ([]Event, []string) {
